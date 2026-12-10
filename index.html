@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f7">
+  <title>小圈圈分帳</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./config.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="mobile-bar">
+      <button type="button" class="icon-btn" id="menu-toggle" aria-label="開啟帳本選單" aria-controls="sidebar" aria-expanded="false">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </button>
+      <a class="brand" href="./" aria-label="小圈圈分帳首頁">
+        <svg class="brand-mark" width="24" height="20" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+          <circle cx="15" cy="11" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+        </svg>
+        <span class="brand-name">小圈圈分帳</span>
+      </a>
+      <span id="mobile-status" class="mobile-status" aria-hidden="true">本機示範</span>
+    </header>
+
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="帳本與設定">
+      <div class="sidebar-head">
+        <a class="brand" href="./" aria-label="小圈圈分帳首頁">
+          <svg class="brand-mark" width="24" height="20" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+            <circle cx="15" cy="11" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+          </svg>
+          <span class="brand-name">小圈圈分帳</span>
+        </a>
+        <button type="button" class="icon-btn sidebar-close" id="sidebar-close" aria-label="關閉選單">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label-row">
+          <span class="sidebar-label">我的帳本</span>
+          <button type="button" class="icon-btn" id="new-group" aria-label="建立群組" title="建立群組">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          </button>
+        </div>
+        <nav class="book-list" id="book-list" aria-label="群組帳本清單"></nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="status-row">
+          <span class="status-info">
+            <span class="status-dot" id="status-dot" data-state="local" aria-hidden="true"></span>
+            <span id="status" role="status">載入帳本中</span>
+          </span>
+          <button type="button" class="icon-btn" id="refresh" aria-label="重新整理" title="重新整理">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>
+        </div>
+        <button type="button" class="nav-btn" id="theme-open">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          <span>主題顏色</span>
+        </button>
+        <button type="button" class="nav-btn" id="ai-open">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+          <span>AI 辨識設定</span>
+        </button>
+        <button type="button" class="nav-btn" id="account">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span class="nav-label">帳號設定</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div id="screen" class="screen"></div>
+    </main>
+  </div>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title"></h2>
+      <button type="button" class="icon-btn" id="close" aria-label="關閉視窗">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-scroll">
+      <div id="dialog-body"></div>
+      <p id="dialog-error" class="error" role="alert"></p>
+    </div>
+  </dialog>
+
+  <dialog id="ai-settings" aria-labelledby="ai-title"></dialog>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>請開啟 JavaScript 以使用分帳帳本。</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
