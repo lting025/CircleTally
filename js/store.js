@@ -44,8 +44,22 @@ export function cloud(client) {
     },
     async save(g) {
       const {data,error}=await client.rpc('circle_save',{book:g,expected_rev:g.rev});
-      if(error) throw Error(error.message.includes('version_conflict')?'另一台裝置已修改帳本。請關閉編輯，按「重新整理」後再修改。':error.message);
+      if(error) throw Error(error.message.includes('version_conflict')?'另一位成員已修改帳本。請關閉編輯，按「重新整理」後再修改。':error.message);
       return {...g,rev:data};
+    },
+    async join(code) {
+      const {data,error}=await client.rpc('circle_join',{code});
+      if(error) throw Error(error.message.includes('invalid_share_code')?'找不到此分享代碼，請確認代碼是否輸入正確。':error.message);
+      return data;
+    },
+    async regenerateCode(gid) {
+      const {data,error}=await client.rpc('circle_regenerate_code',{target_gid:gid});
+      if(error) throw Error(error.message.includes('not_owner')?'只有帳本建立者可以重新產生分享代碼。':error.message);
+      return data;
+    },
+    async leave(gid) {
+      const {error}=await client.rpc('circle_leave',{target_gid:gid});
+      if(error) throw Error(error.message.includes('owner_cannot_leave')?'建立者無法退出自己建立的帳本。':error.message);
     }
   };
 }

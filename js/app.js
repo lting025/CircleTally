@@ -1,7 +1,7 @@
 import {openAISettings} from './ai-settings.js';
 import {initAds} from './ads.js';
 import {normalizeLoginIdentifier,validatePassword,displayAccount,formatAuthError} from './auth.js';
-import {group,uid,today,money,cost,balances,suggestions,categoryStats,memberStats,formatCurrency} from './ledger.js';
+import {group,uid,today,money,cost,balances,suggestions,categoryStats,memberStats,formatCurrency,formatShareCode,normalizeShareCode} from './ledger.js';
 import {local,cloud,cloudClient} from './store.js';
 import {loadTheme,applyTheme,openThemeSettings} from './theme.js';
 import {$,esc,icon,option,modal,error,notify,loadButton} from './ui.js';
@@ -163,8 +163,8 @@ function guestOnboardingHTML(){
     <section class="guide-steps" aria-label="使用引導步驟">
       <article class="guide-step">
         <span class="step-num">01</span>
-        <h2>帳號密碼立即啟用</h2>
-        <p>支援 Email 或 3–32 碼自訂帳號 ID 註冊登入，手機與電腦自動同步同一份帳本。</p>
+        <h2>各自註冊，代碼共用</h2>
+        <p>支援 Email 或自訂帳號 ID 註冊登入，朋友輸入帳本頁面顯示的 8 碼分享代碼即可加入同一本帳。</p>
       </article>
       <article class="guide-step">
         <span class="step-num">02</span>
@@ -201,7 +201,7 @@ function render(){
     :'<p class="sidebar-empty">尚無群組</p>';
 
   if(!book){
-    $('#screen').innerHTML=`<section class="panel panel-empty"><h1>${!cloudReady?'正在讀取雲端帳本':'建立你的第一個小圈圈'}</h1><p class="empty">${!cloudReady?'若載入失敗，可按左側「重新整理」重試。':'從左側「我的帳本」旁按「＋」建立群組並加入成員，即可記下第一筆支出。'}</p></section>`;
+    $('#screen').innerHTML=`<section class="panel panel-empty"><h1>${!cloudReady?'正在讀取雲端帳本':'建立或加入共用帳本'}</h1><p class="empty">${!cloudReady?'若載入失敗，可按左側「重新整理」重試。':'你可以建立新的群組帳本，或輸入朋友提供的 8 碼分享代碼一起記帳。'}</p>${cloudReady?`<div class="guest-actions"><button type="button" class="primary" id="empty-join">${icon('key',15)}<span>輸入分享代碼加入</span></button><button type="button" id="empty-new">${icon('plus',15)}<span>建立新群組</span></button></div>`:''}</section>`;
     return;
   }
 
@@ -286,10 +286,18 @@ function render(){
     <button type="button" class="mini" data-undo="${t.id}">撤銷</button>
   </div>`).join('');
 
+  const shareCode=formatShareCode(book.shareCode||'');
+  const collabCount=book.collaboratorCount??1;
   $('#screen').innerHTML=`<header class="page-head">
       <div class="page-title-wrap">
         <h1>${esc(book.name)}</h1>
-        <p class="page-meta">${book.members.length} 位成員 · ${expCount} 筆支出 · 新臺幣</p>
+        <p class="page-meta">${book.members.length} 位成員 · ${expCount} 筆支出 · 新臺幣${collabCount>1?` · ${collabCount} 個帳號共用`:''}</p>
+        ${shareCode?`<div class="share-bar">
+          <span class="share-label">分享代碼</span>
+          <code class="share-code" id="book-share-code">${esc(shareCode)}</code>
+          <button type="button" class="mini share-btn" id="copy-share-code">${icon('copy',14)}<span>複製</span></button>
+          <button type="button" class="mini share-btn" id="open-share-modal">${icon('users',14)}<span>共用設定</span></button>
+        </div>`:''}
       </div>
       <button type="button" class="primary big" id="new-exp">${icon('plus')}<span>新增支出</span></button>
     </header>
@@ -422,6 +430,88 @@ function handleForm(id,fn){
     ev.preventDefault();error('');const button=ev.submitter??ev.target.querySelector('[type=submit]');
     try{loadButton(button,true);await fn();}catch(err){error(err.message);}finally{loadButton(button,false);}
   };
+}
+
+async function copyText(text,msg='已複製分享代碼'){
+  try{
+    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);notify(msg);return;}
+  }catch{}
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.append(ta);ta.select();
+  try{document.execCommand('copy');notify(msg);}catch{notify('請手動複製代碼：'+text);}
+  finally{ta.remove();}
+}
+
+function joinGroup(){
+  if(!user){openAccount('login');notify('請先登入或註冊自己的帳號，再輸入分享代碼加入帳本');return;}
+  if(!cloudReady){notify('請先重新整理，確認雲端帳本載入成功。');return;}
+  setDrawer(false);
+  modal('加入共用帳本',`<p class="note">向帳本建立者取得頁面上的 8 碼分享代碼，輸入後即可與對方同步查看與記帳。</p>
+    <form id="join-form">
+      <label class="field">分享代碼<input type="text" id="join-code-input" class="mono code-input" maxlength="12" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如：K7M4-P9X2"></label>
+      <div class="actions"><button type="submit" class="primary">加入帳本</button></div>
+    </form>`);
+  handleForm('#join-form',async()=>{
+    const clean=normalizeShareCode($('#join-code-input').value);
+    const joinedId=await store.join(clean);
+    active=joinedId;
+    try{localStorage.setItem(selectionKey(),active);}catch{}
+    close();
+    await reload(true);
+    notify('已加入共用帳本');
+  });
+}
+
+function openShareModal(){
+  const book=g();
+  if(!book)return;
+  const code=formatShareCode(book.shareCode||'');
+  const collabCount=book.collaboratorCount??1;
+  const isOwner=book.isOwner!==false;
+  modal('共用帳本設定',`<div class="share-hero-box">
+      <span class="share-label">此帳本的分享代碼</span>
+      <strong class="share-code-lg" id="modal-share-code">${esc(code||'尚未產生')}</strong>
+      <div class="guest-actions" style="justify-content:center;margin-top:12px;">
+        <button type="button" class="primary mini" id="modal-copy-code">${icon('copy',14)}<span>複製分享代碼</span></button>
+      </div>
+    </div>
+    <p class="note">目前共有 <strong>${collabCount}</strong> 個帳號共用此帳本。朋友註冊並登入自己的帳號後，從左側「我的帳本 → 加入」輸入上方代碼即可共同記帳。</p>
+    <div class="actions">
+      ${isOwner?'<button type="button" id="regen-share-code">重新產生代碼</button>':'<button type="button" id="leave-shared-book" class="danger">退出此共用帳本</button>'}
+    </div>`);
+
+  $('#modal-copy-code').onclick=()=>copyText(code);
+  const regen=$('#regen-share-code');
+  if(regen){
+    regen.onclick=async()=>{
+      if(!confirm('重新產生新的分享代碼？舊代碼將立即失效（已加入的朋友仍會保留存取權限）。'))return;
+      try{
+        loadButton(regen,true);
+        const nextCode=await store.regenerateCode(book.id);
+        books=books.map(b=>b.id===book.id?{...b,shareCode:nextCode}:b);
+        render();
+        openShareModal();
+        notify('已產生新的分享代碼');
+      }catch(err){error(err.message);}finally{loadButton(regen,false);}
+    };
+  }
+  const leave=$('#leave-shared-book');
+  if(leave){
+    leave.onclick=async()=>{
+      if(!confirm('確定退出這個共用帳本？之後需重新輸入分享代碼才能再次加入。'))return;
+      try{
+        loadButton(leave,true);
+        await store.leave(book.id);
+        books=books.filter(b=>b.id!==book.id);
+        active=books[0]?.id||'';
+        try{localStorage.setItem(selectionKey(),active);}catch{}
+        close();
+        render();
+        notify('已退出共用帳本');
+      }catch(err){error(err.message);}finally{loadButton(leave,false);}
+    };
+  }
 }
 
 function newGroup(){
@@ -576,6 +666,7 @@ $('#theme-open').onclick=()=>{setDrawer(false);openThemeSettings();};
 $('#ai-open').onclick=()=>{setDrawer(false);openAISettings();};
 $('#close').onclick=()=>{if(!busy)close();};
 $('#dialog').addEventListener('cancel',ev=>{if(busy)ev.preventDefault();});
+$('#join-group').onclick=joinGroup;
 $('#new-group').onclick=newGroup;
 $('#refresh').onclick=()=>{setDrawer(false);reload();};
 $('#account').onclick=()=>openAccount('login');
@@ -604,6 +695,10 @@ $('#screen').onclick=ev=>{
   const b=ev.target.closest('button');if(!b||busy)return;
   if(b.id==='guest-login')openAccount('login');
   else if(b.id==='guest-signup')openAccount('signup');
+  else if(b.id==='empty-join')joinGroup();
+  else if(b.id==='empty-new')newGroup();
+  else if(b.id==='copy-share-code')copyText(formatShareCode(g()?.shareCode||''));
+  else if(b.id==='open-share-modal')openShareModal();
   else if(b.dataset.tab){view=b.dataset.tab;render();}
   else if(b.id==='new-exp')entryEditor(null);
   else if(b.id==='add-member')addMember();

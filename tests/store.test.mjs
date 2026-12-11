@@ -22,6 +22,21 @@ test('雲端呼叫傳入版本，保留未儲存草稿與衝突訊息',async()=>
   const fresh=group('雲端',['A']);const first=await api.save(fresh);assert.equal(fresh.rev,0);
   const [remote]=await api.list();assert.equal(remote.id,first.id);
   await api.save({...remote,name:'另一台裝置修改'});
-  await assert.rejects(api.save(first),/另一台裝置/);
+  await assert.rejects(api.save(first),/已修改帳本/);
   assert.equal((await api.list())[0].name,'另一台裝置修改');
+});
+test('雲端分享代碼加入、重設與退出帳本 RPC',async()=>{
+  const api=cloud({rpc(name,args){
+    if(name==='circle_join'){
+      if(args.code==='BADCODE1')return {error:{message:'invalid_share_code'}};
+      return {data:'group-uuid-123',error:null};
+    }
+    if(name==='circle_regenerate_code')return {data:'NEWC9988',error:null};
+    if(name==='circle_leave')return {error:{message:'owner_cannot_leave'}};
+    throw Error('unexpected '+name);
+  }});
+  assert.equal(await api.join('K7M4P9X2'),'group-uuid-123');
+  await assert.rejects(api.join('BADCODE1'),/找不到此分享代碼/);
+  assert.equal(await api.regenerateCode('group-uuid-123'),'NEWC9988');
+  await assert.rejects(api.leave('group-uuid-123'),/建立者無法退出/);
 });

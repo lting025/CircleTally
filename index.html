@@ -47,9 +47,12 @@
       <div class="sidebar-section">
         <div class="sidebar-label-row">
           <span class="sidebar-label">我的帳本</span>
-          <button type="button" class="icon-btn" id="new-group" aria-label="建立群組" title="建立群組">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-          </button>
+          <div class="sidebar-actions">
+            <button type="button" class="mini sidebar-join-btn" id="join-group" title="輸入分享代碼加入帳本">加入</button>
+            <button type="button" class="icon-btn" id="new-group" aria-label="建立群組" title="建立群組">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            </button>
+          </div>
         </div>
         <nav class="book-list" id="book-list" aria-label="群組帳本清單"></nav>
       </div>

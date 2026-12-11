@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {allocate,balances,categoryStats,convertForeignAmounts,cost,demo,detectReceiptCurrency,group,memberStats,multiDemo,parseReceipt,receiptCategory,suggestions,validateExpense,uid} from '../js/ledger.js';
+import {allocate,balances,categoryStats,convertForeignAmounts,cost,demo,detectReceiptCurrency,formatShareCode,generateShareCode,group,memberStats,multiDemo,normalizeShareCode,parseReceipt,receiptCategory,SHARE_ALPHABET,suggestions,validateExpense,uid} from '../js/ledger.js';
 test('870 元三人聚餐與結算、撤銷',()=>{
   const g=demo(),[a,b,c]=g.members.map(x=>x.id),e=g.expenses[0];
   validateExpense(e,g.members);
@@ -97,4 +97,14 @@ test('convertForeignAmounts 精確換算為整數台幣且總和一致並通過�
     items:twdAmounts.map((amount,i)=>({id:uid(),name:'item'+i,qty:1,amount,foreignAmount:foreigns[i],shares:allocate(amount,ids)}))
   };
   validateExpense(exp,g.members);
+});
+test('分享代碼產生、格式化與驗證',()=>{
+  const code=generateShareCode();
+  assert.equal(code.length,8);
+  assert.ok([...code].every(ch=>SHARE_ALPHABET.includes(ch)));
+  assert.equal(normalizeShareCode('k7m4-p9x2'),'K7M4P9X2');
+  assert.equal(formatShareCode('K7M4P9X2'),'K7M4-P9X2');
+  assert.throws(()=>normalizeShareCode('abc'),/8 碼/);
+  const g=group('共用旅行',['A','B']);
+  assert.equal(g.shareCode.length,8);
 });

@@ -60,8 +60,26 @@ export function convertForeignAmounts(foreignAmounts, foreignTotal, rate) {
   }
   return { twdTotal, twdAmounts: rounded };
 }
+export const SHARE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function generateShareCode() {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < 8; i++) out += SHARE_ALPHABET[bytes[i] % SHARE_ALPHABET.length];
+  return out;
+}
+export function normalizeShareCode(input) {
+  const clean = String(input ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{6,12}$/.test(clean)) throw Error('請輸入 8 碼分享代碼（例如 K7M4-P9X2）。');
+  return clean;
+}
+export function formatShareCode(code) {
+  const clean = String(code ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (clean.length === 8) return clean.slice(0, 4) + '-' + clean.slice(4);
+  return clean;
+}
 export function group(name, names) {
-  return {id:uid(),name,rev:0,members:names.map(name=>({id:uid(),name})),expenses:[],transfers:[]};
+  return {id:uid(),name,rev:0,shareCode:generateShareCode(),members:names.map(name=>({id:uid(),name})),expenses:[],transfers:[]};
 }
 export function allocate(amount, ids) {
   if (!ids.length) throw Error('請為每個品項選擇分攤成員。');
