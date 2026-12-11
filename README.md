@@ -1,4 +1,5 @@
-[# 小圈圈分帳（CircleTally）](http://circletally.myvnc.com/)
+# 小圈圈分帳（CircleTally）
+[點我進入](http://circletally.myvnc.com/)
 
 專為朋友聚餐、團購與國內外旅行設計的純靜態分帳帳本。使用原生 HTML、CSS 與 JavaScript（ES Modules）開發，免編譯、免後端伺服器即可部署於 GitHub Pages；亦可搭配 Supabase Auth 與 PostgreSQL 開啟手機與電腦跨裝置同步。
 
