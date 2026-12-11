@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f7">
+  <title>關於我們 — 小圈圈分帳</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="./style.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6967791467933236" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div class="doc-shell">
+    <header class="doc-topbar">
+      <a class="brand" href="./" aria-label="返回小圈圈分帳首頁">
+        <svg class="brand-mark" width="24" height="20" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+          <circle cx="15" cy="11" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+        </svg>
+        <span class="brand-name">小圈圈分帳</span>
+      </a>
+      <nav class="doc-nav" aria-label="頁面導覽">
+        <a href="./">返回帳本</a>
+        <a href="./about.html" aria-current="page">關於我們</a>
+        <a href="./privacy.html">隱私權政策</a>
+      </nav>
+    </header>
+
+    <main class="doc-card">
+      <h1>關於我們（About CircleTally）</h1>
+      <p class="doc-meta">繁體中文輕量群組分帳工具 · 開源 Side Project</p>
+
+      <section>
+        <h2>一、開發這個 Side Project 的初衷</h2>
+        <p>每次與朋友聚餐、團購或出國自由行時，總會遇到有人先墊飯錢、有人幫忙刷房費、一張收據裡只有幾道菜是共同分攤，甚至還得把日幣、韓元或美元換算回新臺幣。</p>
+        <p>市面上許多分帳軟體需要每個人都下載 App 或建立複雜群組邀請，對臨時同行的朋友來說門檻太高。因此我製作了「小圈圈分帳（CircleTally）」，希望做成一個打開瀏覽器就能直接記帳、介面安靜清楚、手機與電腦都能同步的免費工具。</p>
+      </section>
+
+      <section>
+        <h2>二、核心功能與設計理念</h2>
+        <ul>
+          <li><strong>群組多筆紀錄與篩選</strong>：同一趟旅行或社團活動可持續累積多筆不同日期與付款人的消費，支援搜尋與分類篩選。</li>
+          <li><strong>逐品項與外幣折算</strong>：支援依品項、整筆均分或自訂金額拆帳，並提供 10 種常用外幣匯率換算，最後統一以新臺幣整元進行最簡轉帳結算。</li>
+          <li><strong>AI 多語收據辨識</strong>：可輸入個人 API Key 搭配多語視覺模型辨識日文、韓文、英文等外國收據並附上繁體中文品名對照，也提供免金鑰的瀏覽器本機 OCR。</li>
+          <li><strong>單純不打擾的介面</strong>：採純靜態前端搭配資料庫安全權限設計，並將個人主題色系與設定保留於本機，讓記帳過程專注且無壓力。</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>三、作者與非營利維護說明</h2>
+        <p>「小圈圈分帳」是由獨立開發者 <a href="https://github.com/lting025" target="_blank" rel="noopener noreferrer">@lting025</a> 開發與維護的開源 Side Project，原始碼公開於 <a href="https://github.com/lting025/CircleTally" target="_blank" rel="noopener noreferrer">GitHub 儲存庫</a>。</p>
+        <p>本站以非營利與免費共享為主要目的，頁面中擺放的適量廣告僅用於分擔網域費用並支持後續功能維護與更新。</p>
+      </section>
+
+      <section>
+        <h2>四、問題回報與建議</h2>
+        <p>如果你在使用過程中發現問題、或有希望新增的功能想法，歡迎到 <a href="https://github.com/lting025/CircleTally/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a> 留言回饋。</p>
+      </section>
+
+      <div class="doc-actions">
+        <a class="btn-link primary" href="./">前往小圈圈分帳首頁</a>
+        <a class="btn-link" href="./privacy.html">查看隱私權政策</a>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <nav class="footer-links" aria-label="網站資訊">
+        <a href="./about.html">關於我們</a>
+        <a href="./privacy.html">隱私權政策</a>
+        <a href="https://github.com/lting025/CircleTally" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+      <p>以非營利為主要目的，出現廣告以支持後續更新</p>
+    </footer>
+  </div>
+  <script type="module">
+    import {loadTheme, applyTheme} from './js/theme.js';
+    applyTheme(loadTheme());
+  </script>
+</body>
+</html>

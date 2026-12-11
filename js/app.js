@@ -1,5 +1,5 @@
 import {openAISettings} from './ai-settings.js';
-import {clearKeys} from './ai.js';
+import {initAds} from './ads.js';
 import {normalizeLoginIdentifier,validatePassword,displayAccount,formatAuthError} from './auth.js';
 import {group,uid,today,money,cost,balances,suggestions,categoryStats,memberStats,formatCurrency} from './ledger.js';
 import {local,cloud,cloudClient} from './store.js';
@@ -11,7 +11,8 @@ let books=[],active='',view='overview',store=local,client=null,user=null,busy=fa
 let filter={q:'',cat:'',payer:''};
 const categories=['餐飲','交通','住宿','購物','娛樂','其他'];
 const cfg=window.CIRCLE_CONFIG??{}, configured=Boolean(cfg.supabaseUrl&&cfg.supabaseKey);
-const selectionKey=()=> 'circle-split.current.'+location.pathname+'.'+(user?.id??'demo');
+const LAST_ID_KEY='circle-split.last-id.v1';
+const selectionKey=()=> 'circle-split.current.v1.'+(user?.id??'guest');
 const g=()=>books.find(b=>b.id===active);
 const name=(book,id)=>book.members.find(m=>m.id===id)?.name??'未知成員';
 const cash=n=>'NT$ '+money(n);
@@ -19,6 +20,11 @@ const signedCash=n=>(n>0?'+':n<0?'-':'')+'NT$ '+money(Math.abs(n));
 const initial=n=>(n.trim().slice(0,1)||'?');
 const close=()=>$('#dialog').close();
 const resetFilter=()=>{filter={q:'',cat:'',payer:''};};
+
+function hasStoredSession(){
+  try{return Object.keys(localStorage).some(k=>/^sb-.*-auth-token$/.test(k));}catch{return false;}
+}
+let authChecked=!configured||!hasStoredSession();
 
 function formatDateHeading(ymd){
   const m=String(ymd??'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -119,26 +125,83 @@ function setDrawer(open){
 }
 
 function accountLabel(){
-  const statusText=user?(cloudReady?'雲端帳本':'雲端待載入'):'本機示範';
-  const statusState=user?(cloudReady?'cloud':'pending'):'local';
+  const statusText=user?(cloudReady?'雲端帳本':'雲端待載入'):(authChecked?'訪客模式':'確認登入中');
+  const statusState=user?(cloudReady?'cloud':'pending'):'guest';
   $('#status').textContent=statusText;
   const dot=$('#status-dot');
   if(dot)dot.dataset.state=statusState;
   const mobileStatus=$('#mobile-status');
   if(mobileStatus)mobileStatus.textContent=statusText;
   const accountLabelEl=$('#account .nav-label')??$('#account');
-  accountLabelEl.textContent=user?'我的帳號':configured?'登入':'帳號設定';
+  accountLabelEl.textContent=user?'我的帳號':configured?'登入／註冊':'帳號設定';
+}
+
+function guestOnboardingHTML(){
+  if(!authChecked){
+    return `<section class="panel panel-empty"><h1>正在讀取帳號狀態</h1><p class="empty">請稍候，正在檢查雲端登入資訊。</p></section>`;
+  }
+  const actions=configured
+    ?`<div class="guest-actions">
+        <button type="button" class="primary big" id="guest-login">登入帳號</button>
+        <button type="button" class="big" id="guest-signup">註冊新帳號</button>
+      </div>`
+    :`<p class="note">尚未設定 Supabase 連線資訊。請於 <code>config.js</code> 填入公開的 <code>supabaseUrl</code> 與 <code>supabaseKey</code> 後重新整理。</p>`;
+  return `<div class="guest-view">
+    <section class="guest-hero">
+      <p class="guest-eyebrow">
+        <svg class="brand-mark" width="20" height="16" viewBox="0 0 24 20" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+          <circle cx="15" cy="11" r="7.25" stroke="currentColor" stroke-width="1.75"/>
+        </svg>
+        <span>小圈圈分帳 · 雲端共享帳本</span>
+      </p>
+      <h1>聚餐與旅途分帳，登入即可跨裝置同步</h1>
+      <p class="guest-sub">集中管理多人輪流墊付的支出紀錄、外幣匯率換算與最少筆數的轉帳建議。免收驗證信，使用 Email 或自訂帳號 ID 就能立即建立專屬帳本。</p>
+      ${actions}
+    </section>
+
+    <section class="guide-steps" aria-label="使用引導步驟">
+      <article class="guide-step">
+        <span class="step-num">01</span>
+        <h2>帳號密碼立即啟用</h2>
+        <p>支援 Email 或 3–32 碼自訂帳號 ID 註冊登入，手機與電腦自動同步同一份帳本。</p>
+      </article>
+      <article class="guide-step">
+        <span class="step-num">02</span>
+        <h2>多幣別與品項分攤</h2>
+        <p>可記錄外幣消費並依匯率換算台幣結算，也能透過 AI 或本機 OCR 辨識多國收據。</p>
+      </article>
+      <article class="guide-step">
+        <span class="step-num">03</span>
+        <h2>統計分析與一鍵結算</h2>
+        <p>即時呈現分類花費佔比、成員墊付對照與零線雙向收付圖表，轉帳明細一目了然。</p>
+      </article>
+    </section>
+
+    <section class="guide-features" aria-label="功能亮點">
+      <div class="guide-feat"><strong>日期分組與搜尋篩選</strong><span>依日期小計，快速篩選分類與付款人</span></div>
+      <div class="guide-feat"><strong>保留外幣原價明細</strong><span>支援日圓、韓元、美元、歐元等 10 種幣別</span></div>
+      <div class="guide-feat"><strong>多語收據自動對照</strong><span>支援 Qwen 27B 等視覺模型辨識並翻譯品名</span></div>
+      <div class="guide-feat"><strong>個人偏好自動記憶</strong><span>主題色系、AI 金鑰與常用匯率保留於本機</span></div>
+    </section>
+  </div>`;
 }
 
 function render(){
   accountLabel();
   const book=g();
+  if(!user){
+    $('#book-list').innerHTML='<p class="sidebar-empty">登入帳號即可管理你的群組帳本。</p>';
+    $('#screen').innerHTML=guestOnboardingHTML();
+    return;
+  }
+
   $('#book-list').innerHTML=books.length
     ?books.map(b=>`<button type="button" class="book-item" data-book="${esc(b.id)}" aria-current="${b.id===active?'true':'false'}"><span class="book-name">${esc(b.name)}</span><span class="book-meta">${b.expenses.length} 筆</span></button>`).join('')
     :'<p class="sidebar-empty">尚無群組</p>';
 
   if(!book){
-    $('#screen').innerHTML=`<section class="panel panel-empty"><h1>${user&&!cloudReady?'正在讀取雲端帳本':'建立你的第一個小圈圈'}</h1><p class="empty">${user&&!cloudReady?'若載入失敗，可按左側「重新整理」重試。':'從左側「我的帳本」旁按「＋」建立群組並加入成員，即可記下第一筆支出。'}</p></section>`;
+    $('#screen').innerHTML=`<section class="panel panel-empty"><h1>${!cloudReady?'正在讀取雲端帳本':'建立你的第一個小圈圈'}</h1><p class="empty">${!cloudReady?'若載入失敗，可按左側「重新整理」重試。':'從左側「我的帳本」旁按「＋」建立群組並加入成員，即可記下第一筆支出。'}</p></section>`;
     return;
   }
 
@@ -314,12 +377,19 @@ function render(){
 
 async function reload(quiet=false){
   if(busy)return;
+  if(!user){
+    books=[];active='';cloudReady=false;render();
+    if(!quiet)notify('請先登入帳號以同步雲端帳本');
+    return;
+  }
   const ticket=++epoch;
   try{
     const rows=await store.list();if(ticket!==epoch)return;
-    books=rows;const preferred=active||sessionStorage.getItem(selectionKey());
+    let preferred=active;
+    try{preferred=preferred||localStorage.getItem(selectionKey());}catch{}
+    books=rows;
     active=books.some(b=>b.id===preferred)?preferred:(books[0]?.id||'');
-    cloudReady=!!user;render();if(!quiet)notify('已重新讀取帳本');
+    cloudReady=true;render();if(!quiet)notify('已重新讀取帳本');
   }catch(err){if(ticket===epoch){render();notify('讀取失敗：'+err.message);}}
 }
 
@@ -331,7 +401,9 @@ async function persist(book){
     const saved=await source.save(book);
     if(source!==store)return;
     books=[saved,...books.filter(b=>b.id!==saved.id)];
-    active=saved.id;sessionStorage.setItem(selectionKey(),active);render();close();notify(user?'已儲存到雲端帳本':'已儲存在此瀏覽器');
+    active=saved.id;
+    try{localStorage.setItem(selectionKey(),active);}catch{}
+    render();close();notify(user?'已儲存到雲端帳本':'已儲存在此瀏覽器');
   }finally{busy=false;}
 }
 
@@ -353,7 +425,8 @@ function handleForm(id,fn){
 }
 
 function newGroup(){
-  if(user&&!cloudReady){notify('請先重新整理，確認雲端帳本載入成功。');return;}
+  if(!user){openAccount('signup');notify('請先登入或註冊帳號以建立帳本');return;}
+  if(!cloudReady){notify('請先重新整理，確認雲端帳本載入成功。');return;}
   setDrawer(false);
   modal('建立群組',`<form id="group-form"><label class="field">群組名稱<input id="group-name" maxlength="80" required placeholder="例如：九州旅行"></label>
     <label class="field">成員姓名<textarea id="group-members" required rows="4" placeholder="每行一人，也可以用頓號分隔"></textarea></label>
@@ -410,41 +483,47 @@ function recordTransfer(t,undo){
   handleForm('#transfer-form',async()=>await persist({...book,transfers:undo?book.transfers.filter(x=>x.id!==t.id):[{...t,id:uid(),date:today()},...book.transfers]}));
 }
 
-function openAccount(){
+function openAccount(initialMode='login'){
   setDrawer(false);
   if(user){
     modal('我的帳號',`<p class="note wrap">${esc(displayAccount(user))}</p><p>此帳號可以在其他裝置以同一組 Email／帳號 ID 與密碼讀取自己的雲端帳本。</p><div class="actions"><button type="button" id="logout">登出此裝置</button></div>`);
     $('#logout').onclick=async()=>{try{const {error:e}=await client.auth.signOut({scope:'local'});if(e)throw e;close();}catch(e){error(e.message);}};return;
   }
-  if(!configured){modal('本機示範','<p>此帳本保存在目前瀏覽器。若要跨裝置同步，請在 Supabase 執行 supabase/schema.sql、於 Authentication → Providers → Email 關閉「Confirm email」，並填寫 config.js 的 Supabase 網址與公開金鑰。</p>');return;}
-  let mode='login';
+  if(!configured){modal('帳號設定','<p>尚未設定 Supabase 連線。請在 Supabase 執行 supabase/schema.sql、於 Authentication → Providers → Email 關閉「Confirm email」，並填寫 config.js 的 Supabase 網址與公開金鑰。</p>');return;}
+  let mode=initialMode==='signup'?'signup':'login';
+  let lastId='';
+  try{lastId=localStorage.getItem(LAST_ID_KEY)||'';}catch{}
   modal('登入雲端帳本',`<div class="auth-tabs" role="tablist" aria-label="帳號模式">
-      <button type="button" role="tab" data-auth-mode="login" aria-selected="true">登入</button>
-      <button type="button" role="tab" data-auth-mode="signup" aria-selected="false">註冊帳號</button>
+      <button type="button" role="tab" data-auth-mode="login" aria-selected="${mode==='login'?'true':'false'}">登入</button>
+      <button type="button" role="tab" data-auth-mode="signup" aria-selected="${mode==='signup'?'true':'false'}">註冊帳號</button>
     </div>
-    <p class="note" id="auth-hint">輸入已註冊的 Email 或帳號 ID 與密碼，手機與電腦皆可同步帳本。</p>
+    <p class="note" id="auth-hint"></p>
     <form id="auth-form">
-      <label class="field">Email 或帳號 ID<input type="text" id="auth-id" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如：name@gmail.com 或 lting025"></label>
-      <label class="field">密碼<input type="password" id="auth-pw" required minlength="6" maxlength="72" autocomplete="current-password" placeholder="至少 6 碼"></label>
-      <div class="actions"><button type="submit" class="primary" id="auth-submit">登入雲端帳本</button></div>
+      <label class="field">Email 或帳號 ID<input type="text" id="auth-id" required autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(lastId)}" placeholder="例如：name@gmail.com 或 lting025"></label>
+      <label class="field">密碼<input type="password" id="auth-pw" required minlength="6" maxlength="72" autocomplete="${mode==='login'?'current-password':'new-password'}" placeholder="至少 6 碼"></label>
+      <div class="actions"><button type="submit" class="primary" id="auth-submit"></button></div>
     </form>`);
 
   const tabs=document.querySelector('.auth-tabs');
-  tabs.onclick=ev=>{
-    const b=ev.target.closest('[data-auth-mode]');if(!b)return;
-    mode=b.dataset.authMode;
-    for(const btn of tabs.querySelectorAll('[data-auth-mode]'))btn.setAttribute('aria-selected',String(btn===b));
+  function syncMode(){
+    for(const btn of tabs.querySelectorAll('[data-auth-mode]'))btn.setAttribute('aria-selected',String(btn.dataset.authMode===mode));
     $('#auth-hint').textContent=mode==='login'
       ?'輸入已註冊的 Email 或帳號 ID 與密碼，手機與電腦皆可同步帳本。'
       :'可使用常用 Email 或自訂帳號 ID（3–32 碼英數字）註冊，不需驗證信。';
     $('#auth-pw').setAttribute('autocomplete',mode==='login'?'current-password':'new-password');
     $('#auth-submit').textContent=mode==='login'?'登入雲端帳本':'建立帳號並登入';
-    error('');
+  }
+  syncMode();
+
+  tabs.onclick=ev=>{
+    const b=ev.target.closest('[data-auth-mode]');if(!b)return;
+    mode=b.dataset.authMode;syncMode();error('');
   };
 
   handleForm('#auth-form',async()=>{
     const {email,display}=normalizeLoginIdentifier($('#auth-id').value);
     const password=validatePassword($('#auth-pw').value);
+    try{localStorage.setItem(LAST_ID_KEY,display);}catch{}
     await ensureClient();
     if(mode==='login'){
       const {error:e}=await client.auth.signInWithPassword({email,password});
@@ -464,31 +543,42 @@ function openAccount(){
 let setup;
 async function ensureClient(){
   if(client)return client;
-  if(!setup)setup=cloudClient(cfg).then(c=>{
+  if(!setup)setup=cloudClient(cfg).then(async c=>{
     client=c;
     c.auth.onAuthStateChange((_event,session)=>{
+      authChecked=true;
       const next=session?.user?.id??null;
       if(sessionId===next)return;
-      if(sessionId!==null){clearKeys();if($('#ai-settings').open)$('#ai-settings').close();}
       sessionId=next;
       setTimeout(async()=>{
         if(sessionId!==next)return;
         epoch++;user=session?.user??null;store=user?cloud(c):local;cloudReady=false;books=[];active='';resetFilter();
         if($('#dialog').open)close();render();await reload(true);
       },0);
-    });return c;
-  }).catch(err=>{setup=null;throw err;});
+    });
+    const {data:{session}}=await c.auth.getSession();
+    authChecked=true;
+    const next=session?.user?.id??null;
+    if(next&&sessionId!==next){
+      sessionId=next;epoch++;user=session.user;store=cloud(c);cloudReady=false;
+      await reload(true);
+    } else if(!user){
+      render();
+    }
+    return c;
+  }).catch(err=>{authChecked=true;setup=null;render();throw err;});
   return setup;
 }
 
 applyTheme(loadTheme());
+initAds(cfg.adsense);
 $('#theme-open').onclick=()=>{setDrawer(false);openThemeSettings();};
 $('#ai-open').onclick=()=>{setDrawer(false);openAISettings();};
 $('#close').onclick=()=>{if(!busy)close();};
 $('#dialog').addEventListener('cancel',ev=>{if(busy)ev.preventDefault();});
 $('#new-group').onclick=newGroup;
 $('#refresh').onclick=()=>{setDrawer(false);reload();};
-$('#account').onclick=openAccount;
+$('#account').onclick=()=>openAccount('login');
 $('#menu-toggle').onclick=()=>setDrawer(true);
 $('#sidebar-close').onclick=()=>setDrawer(false);
 $('#sidebar-backdrop').onclick=()=>setDrawer(false);
@@ -496,7 +586,9 @@ window.addEventListener('keydown',ev=>{if(ev.key==='Escape')setDrawer(false);});
 
 $('#book-list').onclick=ev=>{
   const b=ev.target.closest('[data-book]');if(!b||busy)return;
-  active=b.dataset.book;sessionStorage.setItem(selectionKey(),active);view='overview';resetFilter();setDrawer(false);render();
+  active=b.dataset.book;
+  try{localStorage.setItem(selectionKey(),active);}catch{}
+  view='overview';resetFilter();setDrawer(false);render();
 };
 
 $('#screen').oninput=ev=>{
@@ -510,7 +602,9 @@ $('#screen').onchange=ev=>{
 
 $('#screen').onclick=ev=>{
   const b=ev.target.closest('button');if(!b||busy)return;
-  if(b.dataset.tab){view=b.dataset.tab;render();}
+  if(b.id==='guest-login')openAccount('login');
+  else if(b.id==='guest-signup')openAccount('signup');
+  else if(b.dataset.tab){view=b.dataset.tab;render();}
   else if(b.id==='new-exp')entryEditor(null);
   else if(b.id==='add-member')addMember();
   else if(b.id==='clear-filters'){
@@ -531,6 +625,5 @@ $('#screen').onclick=ev=>{
 };
 
 window.addEventListener('focus',()=>{if(user&&!busy&&!$('#dialog').open)reload(true);});
-window.addEventListener('storage',ev=>{if(!user&&!busy&&!$('#dialog').open&&ev.key==='circle-split.demo.v1')reload(true);});
-await reload(true);
+render();
 if(configured)ensureClient().catch(err=>notify('雲端登入元件未載入：'+err.message));

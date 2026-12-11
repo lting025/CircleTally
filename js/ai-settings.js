@@ -7,9 +7,9 @@ export function openAISettings(){
   dialog.innerHTML=`<div class="dialog-head"><h2 id="ai-title">AI 辨識設定</h2><button type="button" class="icon-btn" id="ai-close" aria-label="關閉 AI 設定">${icon('x')}</button></div>
   <div class="dialog-scroll">
     <form id="ai-form"><label class="field">收據辨識服務<select name="provider">${option('local','本機 OCR',prefs.active)}${ids.map(id=>option(id,providers[id].name,prefs.active)).join('')}</select></label>
-    <p class="note">API Key 僅在目前開啟的頁面使用，重新整理或登出後需再輸入。按下雲端辨識時，收據照片會送至選定服務，費用依你的服務帳戶計算。</p>
-    ${ids.map(id=>`<section class="groupbox"><div class="spread"><h3>${providers[id].name}</h3><a class="mini" target="_blank" rel="noopener noreferrer" href="${providers[id].keys}"><span>取得金鑰</span>${icon('external-link',14)}</a></div>
-    <label class="field">API Key<input name="key-${id}" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="${hasKey(id)?'已設定，留白可沿用':'輸入此服務的金鑰'}"></label>
+    <p class="note">設定與個人 API Key 會記住在目前瀏覽器本機（不會傳送至 Supabase 或 GitHub）。若在共用裝置使用，離開前請勾選「清除此金鑰」。</p>
+    ${ids.map(id=>`<section class="groupbox"><div class="spread"><h3>${providers[id].name}${hasKey(id)?' <span class="key-badge">已儲存金鑰</span>':''}</h3><a class="mini" target="_blank" rel="noopener noreferrer" href="${providers[id].keys}"><span>取得金鑰</span>${icon('external-link',14)}</a></div>
+    <label class="field">API Key<input name="key-${id}" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="${hasKey(id)?'已儲存金鑰，留白可沿用':'輸入此服務的金鑰'}"></label>
     ${hasKey(id)?`<label class="pick"><input type="checkbox" name="remove-${id}">清除此金鑰</label>`:''}
     <label class="field">視覺模型 ID<input name="model-${id}" maxlength="160" autocomplete="off" spellcheck="false" value="${esc(prefs.models[id])}"></label></section>`).join('')}
     <p class="error" id="ai-error" role="alert"></p><div class="actions"><button type="submit" class="primary">儲存設定</button></div></form>

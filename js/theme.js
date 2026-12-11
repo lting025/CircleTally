@@ -87,11 +87,12 @@ export function computeThemeTokens(input={}){
   };
 }
 
-const themeKey=()=>'circle-split.theme.v1.'+location.pathname;
+const THEME_KEY='circle-split.theme.v1';
 
 export function loadTheme(){
   try{
-    const parsed=JSON.parse(localStorage.getItem(themeKey())||'null');
+    const legacyKey='circle-split.theme.v1.'+(globalThis.location?.pathname??'/');
+    const parsed=JSON.parse(localStorage.getItem(THEME_KEY)??localStorage.getItem(legacyKey)??'null');
     return {
       primary:normalizeHex(parsed?.primary,DEFAULT_THEME.primary),
       secondary:normalizeHex(parsed?.secondary,DEFAULT_THEME.secondary)
@@ -106,7 +107,7 @@ export function saveTheme(theme){
     primary:normalizeHex(theme?.primary,DEFAULT_THEME.primary),
     secondary:normalizeHex(theme?.secondary,DEFAULT_THEME.secondary)
   };
-  localStorage.setItem(themeKey(),JSON.stringify(clean));
+  localStorage.setItem(THEME_KEY,JSON.stringify(clean));
   return clean;
 }
 

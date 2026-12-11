@@ -6,12 +6,29 @@ import {loadScript} from './store.js';
 
 const categories=['餐飲','交通','住宿','購物','娛樂','其他'];
 const currencyList=Object.values(CURRENCIES);
+const FX_KEY='circle-split.fx.v1';
+function savedRate(code){
+  if(code==='TWD')return 1;
+  try{
+    const map=JSON.parse(localStorage.getItem(FX_KEY)||'{}');
+    const v=Number(map?.[code]);
+    if(Number.isFinite(v)&&v>0)return v;
+  }catch{}
+  return CURRENCIES[code]?.defaultRate??1;
+}
+function saveRate(code,rate){
+  if(!code||code==='TWD'||!Number.isFinite(rate)||rate<=0)return;
+  try{
+    const map=JSON.parse(localStorage.getItem(FX_KEY)||'{}');
+    localStorage.setItem(FX_KEY,JSON.stringify({...map,[code]:rate}));
+  }catch{}
+}
 
 export function editExpense(g,original,save) {
   const ids=g.members.map(m=>m.id);
   const e=original?structuredClone(original):{id:uid(),title:'',date:today(),category:'餐飲',payer:ids[0],mode:'items',currency:'TWD',fxRate:null,foreignTotal:null,total:'',items:[]};
   let currency=e.currency&&CURRENCIES[e.currency]?e.currency:'TWD';
-  let fxRate=currency==='TWD'?1:(Number(e.fxRate)>0?Number(e.fxRate):CURRENCIES[currency].defaultRate);
+  let fxRate=currency==='TWD'?1:(Number(e.fxRate)>0?Number(e.fxRate):savedRate(currency));
   const isForeign=()=>currency!=='TWD';
   const curInfo=()=>CURRENCIES[currency]??CURRENCIES.TWD;
   const inputTotal=isForeign()?(e.foreignTotal??''):e.total;
@@ -185,11 +202,15 @@ export function editExpense(g,original,save) {
   $('#ecurrency').onchange=ev=>{
     readLines();
     currency=ev.target.value;
-    fxRate=currency==='TWD'?1:CURRENCIES[currency].defaultRate;
+    fxRate=savedRate(currency);
     $('#efx').value=fxRate;
     render();
   };
-  $('#efx').oninput=update;
+  $('#efx').oninput=()=>{
+    const r=number($('#efx').value);
+    if(currency!=='TWD'&&Number.isFinite(r)&&r>0)saveRate(currency,r);
+    update();
+  };
   lineHost.onclick=ev=>{
     const b=ev.target.closest('button');if(!b)return;
     readLines();
@@ -213,7 +234,9 @@ export function editExpense(g,original,save) {
         title:$('#etitle').value.trim(),payer:$('#epayer').value,date:$('#edate').value,category:$('#ecat').value,
         currency,fxRate:built.rate,foreignTotal:built.foreignTotal,total:built.total,items:built.items
       });
-      validateExpense(e,g.members);loadButton(b,true);await save(e);
+      validateExpense(e,g.members);
+      if(currency!=='TWD'&&built.rate>0)saveRate(currency,built.rate);
+      loadButton(b,true);await save(e);
     }catch(err){error(err.message);}finally{loadButton(b,false);}
   };
 
@@ -278,7 +301,7 @@ export function editExpense(g,original,save) {
     if(lines.some(l=>l.name||String(l.amount)!=='')&&!confirm('以辨識結果取代目前草稿品項？'))return;
     if(detected&&CURRENCIES[detected]&&detected!==currency){
       currency=detected;
-      fxRate=currency==='TWD'?1:CURRENCIES[currency].defaultRate;
+      fxRate=savedRate(currency);
       $('#ecurrency').value=currency;
       $('#efx').value=fxRate;
     }

@@ -1,5 +1,4 @@
 # 小圈圈分帳（CircleTally）
-[點我進入](http://circletally.myvnc.com/)
 
 專為朋友聚餐、團購與國內外旅行設計的純靜態分帳帳本。使用原生 HTML、CSS 與 JavaScript（ES Modules）開發，免編譯、免後端伺服器即可部署於 GitHub Pages；亦可搭配 Supabase Auth 與 PostgreSQL 開啟手機與電腦跨裝置同步。
 
@@ -9,7 +8,7 @@
 
 ## 核心特色
 
-- **多筆支出群組帳本**：一個群組可持續累加多筆不同日期、不同付款人的消費，內建「宜蘭週末小旅行」（4 位成員、5 筆支出）示範帳本，一打開即可體驗。
+- **多筆支出群組帳本**：一個群組可持續累加多筆不同日期、不同付款人的消費；未登入時呈現引導畫面，登入後即可建立並同步自己的雲端群組帳本。
 - **日期分組與即時篩選**：支出列表自動依日期分組並計算當日小計，支援關鍵字搜尋（支出名稱、品項、付款人）與分類／付款人篩選。
 - **彈性分攤與尾差處理**：支援「依品項分攤」、「整筆均分」與「自訂金額」；各品項與整筆均分模式均提供「全選」與「取消全選」，折扣可填負數，整元尾差依成員順序自動配平。
 - **外幣消費與自動折算台幣**：支援 **TWD、JPY、KRW、USD、EUR、HKD、THB、GBP、SGD、AUD** 10 種常用幣別。輸入外幣與匯率後，系統會精確換算為新臺幣整元參與全團結算，並在明細同時保留原幣金額與當時匯率。
@@ -27,9 +26,10 @@
 
 ## 使用說明
 
-### 1. 本機示範與雲端帳本
-- 未登入時左上／左下角顯示「**本機示範**」，資料儲存在當前瀏覽器的 `localStorage`（清除網站資料會重置）。
-- 連接 Supabase 並登入後會切換為「**雲端帳本**」，與本機示範資料各自獨立。
+### 1. 訪客引導與雲端帳本
+- 未登入時左上／左下角顯示「**訪客模式**」，主畫面顯示產品引導說明，點擊「登入帳號」或「註冊新帳號」即可開始建帳。
+- 登入後切換為「**雲端帳本**」，手機與電腦以同一組帳號密碼登入即可跨裝置同步。
+- 主題顏色、AI 辨識偏好與個人 API Key、常用外幣匯率與上次選取的帳本會自動記憶在目前瀏覽器。
 
 ### 2. 建立群組與新增成員
 - 點左側邊欄「我的帳本」旁的 **＋** 按鈕可建立新群組，成員名稱可用換行、頓號或逗號分隔。
@@ -45,7 +45,7 @@
    - **自訂金額**：直接輸入每位成員應付金額，合計須等於實付總額。
 
 ### 4. 收據辨識（AI 與本機 OCR）
-1. 在側欄點「**AI 辨識設定**」（或在新增支出表單內展開「收據辨識」後點「AI 設定」），選擇辨識服務並貼上個人 API Key（僅暫存於當頁記憶體，重新整理或關閉分頁即清除，不會存入瀏覽器儲存空間或資料庫）。
+1. 在側欄點「**AI 辨識設定**」（或在新增支出表單內展開「收據辨識」後點「AI 設定」），選擇辨識服務並貼上個人 API Key（設定與金鑰僅保存於目前瀏覽器本機，不會上傳至 Supabase 或 GitHub；共用裝置請記得勾選「清除此金鑰」）。
 2. 上傳 JPG、PNG 或 WebP 收據圖片（上限 12 MB）並按下辨識，確認辨識框內的文字後按「**將文字帶入品項**」，系統會自動偵測幣別、切換外幣欄位並建議消費分類。
 3. 若暫時不方便上傳圖片，可直接將收據文字貼進文字框試用匯入：
 
@@ -85,12 +85,20 @@
 ## 部署到 GitHub Pages
 
 1. 在 GitHub 建立公開儲存庫（例如 `CircleTally`），將專案檔案完整上傳至 `main` 分支根目錄：
-   - 根目錄須包含 `index.html`、`style.css`、`config.js`、`.nojekyll`
-   - 須包含完整 `js/` 資料夾（內含 `ai-settings.js`、`ai.js`、`app.js`、`auth.js`、`editor.js`、`ledger.js`、`store.js`、`theme.js`、`ui.js` 共 9 個檔案）
-2. 進入儲存庫 **Settings → Pages → Build and deployment**：
+   - 根目錄須包含 `index.html`、`about.html`、`privacy.html`、`style.css`、`config.js`、`.nojekyll`（若綁定自訂網域需保留 `CNAME`）
+   - 須包含完整 `js/` 資料夾（內含 `ads.js`、`ai-settings.js`、`ai.js`、`app.js`、`auth.js`、`editor.js`、`ledger.js`、`store.js`、`theme.js`、`ui.js` 共 10 個檔案）
+2. 所有檔案皆使用相對路徑（`./`），無論部署於 `https://<帳號>.github.io/<儲存庫>/` 或根網域（如 `http://circletally.myvnc.com/`）皆可正常載入。
+3. 進入儲存庫 **Settings → Pages → Build and deployment**：
    - **Source** 選擇 **Deploy from a branch**
    - **Branch** 選擇 **`main`**、資料夾選擇 **`/ (root)`** → 按 **Save**。
-3. 等待約 1 分鐘部署完成後，即可透過 `https://<你的帳號>.github.io/<儲存庫名稱>/` 開啟網站。
+
+---
+
+## Google AdSense 廣告設定
+
+專案已在桌面左側邊欄下方與主畫面頁尾預留不干擾操作的廣告版位：
+1. 於 `index.html` 的 `<head>` 註解處貼上 AdSense 網站驗證碼（若有需要）。
+2. 於 `config.js` 的 `adsense` 填入發布商 ID（`ca-pub-...`）與對應的單元 Slot ID（`footerSlot`、`sidebarSlot`），部署後即會自動載入廣告；未填寫時顯示乾淨的預留區塊。
 
 ---
 
@@ -124,9 +132,12 @@
 | 路徑 | 說明 |
 |---|---|
 | `index.html`、`style.css` | 側邊欄應用框架、響應式介面、表單視窗與主題變數 |
-| `config.js` | Supabase 公開專案網址與 Publishable / anon 金鑰設定 |
+| `about.html`、`privacy.html` | 關於我們（Side Project 介紹）與隱私權政策（含 AdSense Cookie 聲明） |
+| `config.js` | Supabase 公開連線設定與 AdSense 版位設定 |
+| `CNAME` | GitHub Pages 自訂網域設定（`circletally.myvnc.com`） |
 | `start-local.bat` | Windows 本機一鍵啟動 HTTP 預覽伺服器腳本 |
-| `js/app.js` | 群組切換、日期分組、搜尋篩選、統計與結算操作流程 |
+| `js/ads.js` | Google AdSense 廣告腳本載入與版位渲染 |
+| `js/app.js` | 訪客引導、群組切換、日期分組、搜尋篩選、統計與結算操作流程 |
 | `js/auth.js` | Email 或帳號 ID 驗證、格式化與錯誤訊息對應 |
 | `js/editor.js` | 新增／編輯支出、外幣匯率試算、全選／取消全選與 OCR 匯入 |
 | `js/ledger.js` | 分攤演算法、外幣換算配平、多語收據解析、餘額與統計計算 |
