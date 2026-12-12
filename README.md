@@ -94,13 +94,6 @@
 
 ---
 
-## Google AdSense 廣告設定
-
-專案已在桌面左側邊欄下方與主畫面頁尾預留不干擾操作的廣告版位：
-1. 於 `index.html` 的 `<head>` 註解處貼上 AdSense 網站驗證碼（若有需要）。
-2. 於 `config.js` 的 `adsense` 填入發布商 ID（`ca-pub-...`）與對應的單元 Slot ID（`footerSlot`、`sidebarSlot`），部署後即會自動載入廣告；未填寫時顯示乾淨的預留區塊。
-
----
 
 ## 連接 Supabase 開啟跨裝置同步
 
