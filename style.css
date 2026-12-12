@@ -423,6 +423,18 @@ button.danger:hover:not(:disabled) {
   border-color: rgba(184, 50, 39, 0.4);
 }
 
+button.danger-solid {
+  background: var(--neg);
+  border-color: var(--neg);
+  color: #ffffff;
+}
+
+button.danger-solid:hover:not(:disabled) {
+  background: #9e2920;
+  border-color: #9e2920;
+  color: #ffffff;
+}
+
 .icon-btn {
   width: 32px;
   height: 32px;
@@ -1406,6 +1418,17 @@ input[type="file"] {
   padding: 8px;
   background: var(--raised);
   font-size: 0.875rem;
+}
+
+input[type="number"]:not([data-qty]) {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]:not([data-qty])::-webkit-outer-spin-button,
+input[type="number"]:not([data-qty])::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 textarea {

@@ -5,10 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f8f7">
   <title>隱私權政策 — 小圈圈分帳</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20' fill='none'%3E%3Ccircle cx='9' cy='9' r='7.25' stroke='%23165a47' stroke-width='2'/%3E%3Ccircle cx='15' cy='11' r='7.25' stroke='%23165a47' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=20261212">
+  <script type="importmap">
+  {
+    "imports": {
+      "./js/theme.js": "./js/theme.js?v=20261212",
+      "./js/ui.js": "./js/ui.js?v=20261212"
+    }
+  }
+  </script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6967791467933236" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -41,7 +50,7 @@
         <h2>二、我們蒐集與儲存的資料</h2>
         <ul>
           <li><strong>瀏覽器本機儲存（localStorage）</strong>：您的個人介面偏好（主題顏色、常用外幣匯率、上次選取的帳本與登入帳號識別名稱）以及您自行輸入的 AI 服務個人 API Key，僅儲存在您目前使用的瀏覽器本機空間，不會上傳至本站雲端資料庫或任何第三方儲存空間。</li>
-          <li><strong>雲端帳本與帳號資料（Supabase）</strong>：當您選擇註冊並登入雲端帳本功能時，系統會透過 Supabase Authentication 與 PostgreSQL 儲存您輸入的帳號識別（Email 或自訂帳號 ID）、經加密雜湊處理的密碼，以及您建立的群組名稱、成員姓名、支出金額與轉帳紀錄。所有帳本資料均受資料庫的資料列層級安全政策（Row Level Security）保護，僅供登入該帳號本人讀取與寫入。</li>
+          <li><strong>雲端帳本與帳號資料（Supabase）</strong>：當您選擇註冊並登入雲端帳本功能時，系統會透過 Supabase Authentication 與 PostgreSQL 儲存您輸入的帳號識別（Email 或自訂帳號 ID）、經加密雜湊處理的密碼，以及您建立的群組名稱、成員姓名、支出金額與轉帳紀錄。所有帳本資料均受資料庫的資料列層級安全政策（Row Level Security）保護，僅供帳本建立者與透過分享代碼加入之共用成員讀取與寫入。</li>
         </ul>
       </section>
 
