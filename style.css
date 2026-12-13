@@ -788,9 +788,42 @@ button.entry:hover::after {
 /* Filter bar & date-grouped expense list */
 .filter-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(108px, 0.8fr) minmax(108px, 0.8fr);
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(96px, 0.72fr));
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.stats-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.stats-bar select {
+  width: auto;
+  min-width: 150px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 0.875rem;
+}
+
+.expense-note {
+  margin-top: 14px;
+}
+
+.expense-note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  background: var(--bg);
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
 }
 
 .filter-bar input,
@@ -2261,7 +2294,8 @@ details[open] summary {
     grid-template-columns: 1fr 1fr;
   }
 
-  .filter-bar .search-wrap {
+  .filter-bar .search-wrap,
+  .filter-bar #exp-payer {
     grid-column: 1 / -1;
   }
 
