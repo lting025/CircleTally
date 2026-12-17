@@ -23,8 +23,9 @@ export function icon(name,size=16){
 let timer;
 export function notify(s) {const t=$('#toast');t.textContent=s;t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,4500);}
 export function error(msg) {$('#dialog-error').textContent=msg;}
-export function modal(title,html) {
+export function modal(title,html,opts={}) {
   const d=$('#dialog');$('#dialog-title').textContent=title;$('#dialog-body').innerHTML=html;error('');
+  d.classList.toggle('is-wide',Boolean(opts?.wide));
   if(!d.open)d.showModal();
   const scroll=d.querySelector('.dialog-scroll');
   if(scroll)scroll.scrollTop=0;

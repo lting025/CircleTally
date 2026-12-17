@@ -31,17 +31,21 @@ export function formatCurrency(amount, code='TWD') {
   });
   return (info?.symbol ?? code) + ' ' + formatted;
 }
-export function convertForeignAmounts(foreignAmounts, foreignTotal, rate) {
+export function convertForeignAmounts(foreignAmounts, foreignTotal, rate, label='品項') {
   if (!Number.isFinite(rate) || rate <= 0) throw Error('請輸入大於 0 的匯率。');
   if (!Number.isFinite(foreignTotal) || foreignTotal <= 0) throw Error('請填寫大於 0 的原幣實付總額。');
-  if (!foreignAmounts.length || foreignAmounts.some(v => !Number.isFinite(v))) throw Error('請填寫各項原幣金額。');
+  if (!foreignAmounts.length || foreignAmounts.some(v => !Number.isFinite(v))) {
+    throw Error(label==='分攤' ? '請填寫每位分攤成員的原幣金額。' : '請填寫各項原幣金額。');
+  }
   const foreignSum = foreignAmounts.reduce((a,b) => a+b, 0);
   if (Math.abs(foreignSum - foreignTotal) >= 0.005) {
-    throw Error('原幣品項合計與原幣實付總額相差 ' + Math.abs(foreignTotal - foreignSum).toFixed(2).replace(/\.00$/, '') + '。');
+    const diff = Math.abs(foreignTotal - foreignSum).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+    const dir = foreignTotal > foreignSum ? '還差 ' : '超出 ';
+    throw Error(`原幣${label}合計與原幣實付總額相差 ${diff}（${dir}${diff}）。`);
   }
   const twdTotal = Math.max(1, Math.round(foreignTotal * rate));
   const exact = foreignAmounts.map(v => v * rate);
-  const rounded = exact.map(v => Math.round(v));
+  const rounded = exact.map(v => Math.round(v) || 0);
   let diff = twdTotal - rounded.reduce((a,b) => a+b, 0);
   while (diff !== 0) {
     const step = diff > 0 ? 1 : -1;
@@ -58,7 +62,7 @@ export function convertForeignAmounts(foreignAmounts, foreignTotal, rate) {
     rounded[bestIdx] += step;
     diff -= step;
   }
-  return { twdTotal, twdAmounts: rounded };
+  return { twdTotal, twdAmounts: rounded.map(v => v || 0) };
 }
 export const SHARE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function generateShareCode() {
@@ -84,12 +88,13 @@ export function group(name, names) {
 export function allocate(amount, ids) {
   if (!ids.length) throw Error('請為每個品項選擇分攤成員。');
   const total = Math.abs(amount), base = Math.floor(total / ids.length);
-  return ids.map((member,i) => ({member, amount:Math.sign(amount)*(base + Number(i < total % ids.length))}));
+  return ids.map((member,i) => ({member, amount:(Math.sign(amount)*(base + Number(i < total % ids.length))) || 0}));
 }
 export function validateExpense(e, members) {
   const ids = new Set(members.map(m=>m.id));
   const integer = n => Number.isSafeInteger(n) && Math.abs(n) <= 99999999;
   if (!e.title.trim() || !e.date || !ids.has(e.payer)) throw Error('請填寫支出名稱、日期與付款人。');
+  if (e.note != null && (typeof e.note !== 'string' || e.note.length > 1000)) throw Error('備註請保持在 1,000 字以內。');
   if (!integer(e.total) || e.total <= 0) throw Error('實付總額須為 1 至 99,999,999 的整數。');
   if (!e.items.length) throw Error('請至少新增一個品項。');
   let sum = 0;
@@ -200,13 +205,63 @@ export function detectReceiptCurrency(raw) {
   ];
   return hints.find(([,pattern])=>pattern.test(text))?.[0]??null;
 }
+const PRICE_LINE_RE = /^(.+?)\s*(?:(?:NT\s*\$|US\s*\$|HK\s*\$|S\s*\$|A\s*\$|TWD|JPY|KRW|USD|EUR|HKD|THB|GBP|SGD|AUD|[¥￥₩€£฿$])\s*)?(-?\d[\d,]*(?:\.\d{1,2})?)\s*(?:元|円|원|TWD|JPY|KRW|USD|EUR|HKD|THB|GBP|SGD|AUD)?$/i;
+
+function validYmd(y, m, d) {
+  const dt = new Date(y, m - 1, d);
+  if (y < 2000 || y > 2100 || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+
+export function parseReceiptMeta(raw) {
+  const text = String(raw ?? '').normalize('NFKC');
+  let date = null;
+  const isoMatch = text.match(/(?:^|\D)(20\d{2})\s*[-/.年]\s*(1[0-2]|0?[1-9])\s*[-/.月]\s*(3[01]|[12]\d|0?[1-9])日?(?=\D|$)/);
+  if (isoMatch) date = validYmd(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  if (!date) {
+    const rocMatch = text.match(/(?:民國\s*)?(1\d{2})\s*[-/.年]\s*(1[0-2]|0?[1-9])\s*[-/.月]\s*(3[01]|[12]\d|0?[1-9])日?(?=\D|$)/);
+    if (rocMatch) date = validYmd(Number(rocMatch[1]) + 1911, Number(rocMatch[2]), Number(rocMatch[3]));
+  }
+  if (!date) {
+    const mdyMatch = text.match(/(?:^|\D)(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])\/(20\d{2})(?=\D|$)/);
+    if (mdyMatch) date = validYmd(Number(mdyMatch[3]), Number(mdyMatch[1]), Number(mdyMatch[2]));
+  }
+
+  const timeMatch = text.match(/(?:^|\D)([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?(?=\D|$)/);
+  const time = timeMatch ? `${String(Number(timeMatch[1])).padStart(2,'0')}:${timeMatch[2]}` : null;
+
+  let title = null;
+  for (const input of text.split(/\r?\n/)) {
+    const line = input.trim();
+    if (!line || /^(?:幣別|CURRENCY|分類|CATEGORY)\b/i.test(line)) continue;
+    const cleaned = line.replace(/^[=*#\-_~·•\s]+|[=*#\-_~·•\s]+$/g, '').trim();
+    if (!cleaned || cleaned.length < 2 || !/[\p{L}]/u.test(cleaned)) continue;
+    if (PRICE_LINE_RE.test(line)) continue;
+    const withoutPrefix = cleaned.replace(/^(?:店名|商家|商店|門市|STORE|MERCHANT)\s*[:：]\s*/i, '').trim();
+    const withoutDt = withoutPrefix
+      .replace(/(?:20\d{2}|1\d{2})\s*[-/.年]\s*(?:1[0-2]|0?[1-9])\s*[-/.月]\s*(?:3[01]|[12]\d|0?[1-9])日?/g, '')
+      .replace(/(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?/g, '')
+      .trim();
+    if (!withoutDt || !/[\p{L}]/u.test(withoutDt)) continue;
+    if (/發票|電子發票|統一編號|統編|交易明細|銷貨明細|收據|明細|日期|時間|電話|地址|店號|機台|單號|序號|桌號|人數|載具|買受人|賣方|歡迎光臨|謝謝惠顧|\bRECEIPT\b|\bINVOICE\b|\bDATE\b|\bTIME\b|\bTEL\b|\bPHONE\b|\bADDR(?:ESS)?\b|\bTHANK YOU\b|\bWELCOME\b|\bTAX ID\b|\bNO\./i.test(withoutDt)) continue;
+    title = withoutDt.slice(0, 80);
+    break;
+  }
+  return { title, date, time };
+}
+
 export function parseReceipt(raw) {
   let total=null;
   const items=[];
   for (const input of raw.split(/\r?\n/)) {
-    const line=input.normalize('NFKC').trim();
-    if (!line || /^(?:幣別|CURRENCY)\b/i.test(line)) continue;
-    const match=line.match(/^(.+?)\s*(?:(?:NT\s*\$|US\s*\$|HK\s*\$|S\s*\$|A\s*\$|TWD|JPY|KRW|USD|EUR|HKD|THB|GBP|SGD|AUD|[¥￥₩€£฿$])\s*)?(-?\d[\d,]*(?:\.\d{1,2})?)\s*(?:元|円|원|TWD|JPY|KRW|USD|EUR|HKD|THB|GBP|SGD|AUD)?$/i);
+    const line=input.normalize('NFKC').trim()
+      .replace(/^[-*•·]+\s+/,'')
+      .replace(/^\d+[.)、]\s+/,'')
+      .replace(/\*\*(.+?)\*\*/g,'$1')
+      .replace(/__(.+?)__/g,'$1')
+      .trim();
+    if (!line || /^(?:幣別|CURRENCY|分類|CATEGORY)\b/i.test(line)) continue;
+    const match=line.match(PRICE_LINE_RE);
     if (!match) continue;
     const name=match[1].trim().replace(/[:：\s]+$/,'');
     if(!name || /[.\d]$/.test(name) && !/\s/.test(line)) continue;
@@ -219,13 +274,65 @@ export function parseReceipt(raw) {
   }
   return {items,total};
 }
-export function receiptCategory(text) {
+export function receiptCategory(text, items=[]) {
+  const raw=String(text??'').normalize('NFKC');
+  const explicit=raw.match(/^(?:分類|CATEGORY)\s*[:：]?\s*(餐飲|交通|住宿|購物|娛樂|其他)\b/im);
+  if (explicit) return explicit[1];
+  const parsedItems=items.length?items:parseReceipt(raw).items;
   const hints=[
-    ['住宿',/旅館|住宿|民宿|飯店|客房|ホテル|hotel/i],
-    ['交通',/車資|車票|車程|捷運|計程車|高鐵|停車|新幹線|電車|鉄道|バス|taxi|metro|uber/i],
-    ['餐飲',/咖哩|義大利麵|燉飯|炸物|一壺茶|紅茶|咖啡|餐廳|餐飲|飲料|漢堡|拉麵|ラーメン|寿司|焼肉|カフェ|居酒屋|うどん|そば|coffee|cafe|ramen|restaurant|식당|카페/i],
-    ['娛樂',/電影|遊樂|門票|チケット|美術館|博物館|入場|ticket|museum/i],
-    ['購物',/百貨|超市|文具|薬局|ドラッグ|免税|ドンキ|store|mart|pharmacy/i]
+    ['餐飲',/咖哩|義大利麵|燉飯|炸物|一壺茶|紅茶|綠茶|奶茶|茶|咖啡|拿鐵|餐廳|餐飲|飲料|漢堡|拉麵|便當|早餐|午餐|晚餐|宵夜|點心|蛋糕|麵包|甜點|火鍋|燒肉|牛排|沙拉|三明治|壽司|餃子|飯|麵|湯|果汁|啤酒|冰|ラーメン|寿司|焼肉|カフェ|居酒屋|うどん|そば|식당|카페|\b(?:pasta|iced?\s*tea|tea|cake|coffee|latte|cafe|pizza|burger|sandwich|salad|steak|sushi|ramen|noodle|soup|bread|bakery|dessert|juice|milk|beer|wine|lunch|dinner|breakfast|bento|meal|food|drink|ice\s*cream|restaurant)\b/i],
+    ['住宿',/旅館|住宿|民宿|飯店|客房|ホテル|\b(?:hotel|hostel|inn|resort|airbnb|stay|lodging)\b/i],
+    ['交通',/車資|車票|車程|捷運|計程車|高鐵|停車|油資|加油|過路費|新幹線|電車|鉄道|バス|\b(?:taxi|metro|uber|bus|train|subway|parking|fuel|gas|toll|flight|railway)\b/i],
+    ['娛樂',/電影|遊樂|門票|樂園|展覽|博物館|美術館|入場|チケット|\b(?:ticket|museum|cinema|movie|park|aquarium|zoo|concert|admission)\b/i],
+    ['購物',/百貨|超市|超商|文具|藥妝|伴手禮|日用品|洗髮|沐浴|薬局|ドラッグ|免税|ドンキ|\b(?:department\s*store|supermarket|grocery|pharmacy|drugstore|souvenir|shampoo|soap|lotion|cosmetic|stationery|store|mart|shop)\b/i]
   ];
-  return hints.find(([,pattern])=>pattern.test(text))?.[0]??null;
+  let best=null, bestScore=0, tied=false;
+  for (const [cat,pattern] of hints) {
+    let score=pattern.test(raw)?1:0;
+    for (const item of parsedItems) {
+      if (pattern.test(String(item?.name??''))) score+=3;
+    }
+    if (score>bestScore) {best=cat;bestScore=score;tied=false;}
+    else if (score>0 && score===bestScore) tied=true;
+  }
+  return bestScore>0 && !tied ? best : null;
+}
+
+export function normalizeBox(box) {
+  if (!box || typeof box !== 'object') return null;
+  const x0 = Number(box.x), y0 = Number(box.y), w0 = Number(box.w), h0 = Number(box.h);
+  if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(w0) || !Number.isFinite(h0)) return null;
+  if (w0 <= 0 || h0 <= 0 || x0 >= 1000 || y0 >= 1000) return null;
+  const x = Math.max(0, Math.min(995, Math.round(x0)));
+  const y = Math.max(0, Math.min(995, Math.round(y0)));
+  const w = Math.max(1, Math.min(1000 - x, Math.round(w0)));
+  const h = Math.max(1, Math.min(1000 - y, Math.round(h0)));
+  return { x, y, w, h };
+}
+
+export function extractTesseractBoxes(ocrLines, imgW, imgH) {
+  if (!Array.isArray(ocrLines) || !Number.isFinite(imgW) || !Number.isFinite(imgH) || imgW <= 0 || imgH <= 0) {
+    return { itemBoxes: [], totalBox: null };
+  }
+  const itemBoxes = [];
+  let totalBox = null;
+  for (const line of ocrLines) {
+    const bb = line?.bbox;
+    if (!bb || !Number.isFinite(bb.x0) || !Number.isFinite(bb.y0) || !Number.isFinite(bb.x1) || !Number.isFinite(bb.y1)) continue;
+    const box = normalizeBox({
+      x: (bb.x0 / imgW) * 1000,
+      y: (bb.y0 / imgH) * 1000,
+      w: ((bb.x1 - bb.x0) / imgW) * 1000,
+      h: ((bb.y1 - bb.y0) / imgH) * 1000
+    });
+    if (!box) continue;
+    const parsed = parseReceipt(String(line.text ?? ''));
+    if (parsed.items.length) {
+      itemBoxes.push({ ...parsed.items[0], box });
+    }
+    if (parsed.total !== null) {
+      totalBox = box;
+    }
+  }
+  return { itemBoxes, totalBox };
 }

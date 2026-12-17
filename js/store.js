@@ -29,6 +29,13 @@ export const local = {
       localStorage.setItem(KEY,JSON.stringify(all));return next;
     };
     return navigator.locks ? navigator.locks.request(KEY,write) : write();
+  },
+  async remove(gid) {
+    const write=async()=>{
+      const all=await this.list();
+      localStorage.setItem(KEY,JSON.stringify(all.filter(x=>x.id!==gid)));
+    };
+    return navigator.locks ? navigator.locks.request(KEY,write) : write();
   }
 };
 export async function cloudClient(config) {
@@ -60,6 +67,14 @@ export function cloud(client) {
     async leave(gid) {
       const {error}=await client.rpc('circle_leave',{target_gid:gid});
       if(error) throw Error(error.message.includes('owner_cannot_leave')?'建立者無法退出自己建立的帳本。':error.message);
+    },
+    async remove(gid) {
+      const {error}=await client.rpc('circle_delete',{target_gid:gid});
+      if(error){
+        if(error.message.includes('not_owner')) throw Error('只有帳本建立者可以刪除帳本。');
+        if(/PGRST202|could not find the function|circle_delete/i.test(error.message)) throw Error('雲端資料庫尚未升級刪除帳本函式，請於 Supabase SQL Editor 執行最新 supabase/schema.sql。');
+        throw Error(error.message);
+      }
     }
   };
 }

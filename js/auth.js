@@ -32,5 +32,8 @@ export function formatAuthError(err){
   if(/Email not confirmed/i.test(msg))return '此帳號尚未完成驗證。請到 Supabase → Authentication → Providers → Email 關閉「Confirm email」後再登入。';
   if(/Password should be at least/i.test(msg))return '密碼至少需要 6 個字元。';
   if(/rate limit/i.test(msg))return '操作過於頻繁，請稍候再試。';
+  if(/Failed to fetch|NetworkError|Load failed|fetch failed|ERR_NETWORK|timeout/i.test(msg)){
+    return '無法連線到雲端伺服器（可能是網路不穩或 Supabase 服務暫時異常），請稍候幾秒再試。';
+  }
   return msg||'登入失敗，請稍後再試。';
 }
