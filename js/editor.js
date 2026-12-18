@@ -1,6 +1,6 @@
 import {providers,preferences,hasKey,requestReceiptDetailed,imageForAI} from './ai.js';
 import {openAISettings} from './ai-settings.js';
-import {CURRENCIES,uid,today,allocate,convertForeignAmounts,detectReceiptCurrency,extractTesseractBoxes,formatCurrency,parseReceipt,parseReceiptMeta,receiptCategory,validateExpense,money} from './ledger.js';
+import {CURRENCIES,uid,today,allocate,convertForeignAmounts,detectReceiptCurrency,extractTesseractBoxes,alignReceiptBoxes,matchReceiptBoxes,formatCurrency,parseReceipt,parseReceiptMeta,receiptCategory,validateExpense,money} from './ledger.js';
 import {openReceiptViewer} from './receipt-viewer.js';
 import {$,esc,icon,option,modal,error,loadButton} from './ui.js';
 import {loadScript} from './store.js';
@@ -281,7 +281,7 @@ export function editExpense(g,original,save) {
     }catch(err){error(err.message);}finally{loadButton(b,false);}
   };
 
-  let url='',worker=null,closed=false,request=null,photoRotate=0,lastBoxes=[],lastTotalBox=null,lastImageSrc='';
+  let url='',worker=null,closed=false,request=null,photoRotate=0,lastBoxes=[],lastTotalBox=null,lastImageSrc='',previewGeneration=0;
   const photo=$('#photo'),raw=$('#raw'),progress=$('#progress'),ocrButton=$('#recognize');
   const previewWrap=$('#preview-wrap'),preview=$('#preview'),previewBoxes=$('#preview-boxes'),photoTools=$('#photo-tools'),inspectBtn=$('#inspect-photo'),rotateBtn=$('#rotate-photo'),enhanceCheck=$('#enhance-photo');
   const settingsButton=$('#editor-ai');
@@ -300,20 +300,61 @@ export function editExpense(g,original,save) {
       return {width:img.naturalWidth||img.width,height:img.naturalHeight||img.height};
     }finally{if(typeof srcOrFile!=='string')URL.revokeObjectURL(tmpUrl);}
   }
+  // Run a short local OCR pass on exactly the same image supplied to the cloud model.
+  // The cloud text remains usable if local OCR is unavailable or takes too long.
+  async function calibrateCloudBoxes(data,detailed,signal){
+    let localWorker=null,finished=false,timer,abort;
+    const scan=async()=>{
+      if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+      if(finished)return null;
+      const created=await window.Tesseract.createWorker('eng',1,{
+        workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+        corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0'
+      });
+      if(finished){await created.terminate();return null;}
+      localWorker=created;
+      const [res,dims]=await Promise.all([localWorker.recognize(data),imageDimensions(data)]);
+      const ocr=extractTesseractBoxes(res.data?.lines??[],dims.width,dims.height);
+      const parsed=parseReceipt(detailed.text);
+      const seeds=detailed.itemBoxes.length?detailed.itemBoxes:parsed.items;
+      return alignReceiptBoxes(seeds,parsed.total,detailed.totalBox,ocr);
+    };
+    try{
+      const limit=new Promise(resolve=>{
+        abort=()=>resolve(null);
+        timer=setTimeout(abort,25000);
+        signal.addEventListener('abort',abort,{once:true});
+        if(signal.aborted)abort();
+      });
+      return await Promise.race([scan(),limit]);
+    }catch{return null;}
+    finally{
+      finished=true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort',abort);
+      if(localWorker)localWorker.terminate().catch(()=>{});
+    }
+  }
+  function clearReceiptBoxes(){
+    lastBoxes=[];lastTotalBox=null;
+    for(const line of lines){delete line.box;delete line.confirmed;}
+    renderPreviewBoxes();
+  }
   async function refreshPreview(){
+    const generation=++previewGeneration;
     const f=photo.files[0];
     previewWrap.hidden=!f;photoTools.hidden=!f;
-    if(!f){lastImageSrc='';return;}
+    if(!f){lastImageSrc='';preview.removeAttribute('src');return;}
     const enhance=Boolean(enhanceCheck?.checked);
     if(!photoRotate&&!enhance){preview.src=url;lastImageSrc=url;return;}
     try{
       const dataUrl=await imageForAI(f,{rotate:photoRotate,enhance});
-      preview.src=dataUrl;lastImageSrc=dataUrl;
+      if(generation===previewGeneration&&!closed){preview.src=dataUrl;lastImageSrc=dataUrl;}
     }catch{}
   }
   function openInspect(){
     const imgSrc=lastImageSrc||preview.src;
-    if(!imgSrc)return;
+    if(photo.disabled||!imgSrc)return;
     openReceiptViewer({
       imageSrc:imgSrc,
       items:lines,
@@ -346,8 +387,8 @@ export function editExpense(g,original,save) {
   updateSource();
   window.addEventListener('circle-ai-settings',updateSource);
   $('#dialog').addEventListener('close',()=>{closed=true;request?.abort();window.removeEventListener('circle-ai-settings',updateSource);if(url)URL.revokeObjectURL(url);if(worker){worker.terminate();worker=null;}},{once:true});
-  photo.onchange=()=>{if(url)URL.revokeObjectURL(url);const f=photo.files[0];photoRotate=0;lastBoxes=[];lastTotalBox=null;if(f)url=URL.createObjectURL(f);refreshPreview();renderPreviewBoxes();};
-  rotateBtn.onclick=()=>{photoRotate=(photoRotate+90)%360;lastBoxes=[];lastTotalBox=null;for(const l of lines){delete l.box;delete l.confirmed;}refreshPreview();renderPreviewBoxes();};
+  photo.onchange=()=>{if(url)URL.revokeObjectURL(url);const f=photo.files[0];photoRotate=0;clearReceiptBoxes();if(f)url=URL.createObjectURL(f);else url='';refreshPreview();};
+  rotateBtn.onclick=()=>{photoRotate=(photoRotate+90)%360;clearReceiptBoxes();refreshPreview();};
   enhanceCheck.onchange=refreshPreview;
   inspectBtn.onclick=openInspect;
   previewWrap.onclick=openInspect;
@@ -358,7 +399,8 @@ export function editExpense(g,original,save) {
     const {active,models}=preferences();
     if(active!=='local'&&!hasKey(active)){error('請先設定 '+providers[active].name+' API Key。');return;}
     const imgOpts={rotate:photoRotate,enhance:Boolean(enhanceCheck?.checked)};
-    loadButton(ocrButton,true);photo.disabled=true;settingsButton.disabled=true;
+    ++previewGeneration;
+    loadButton(ocrButton,true);photo.disabled=true;settingsButton.disabled=true;rotateBtn.disabled=true;enhanceCheck.disabled=true;
     if(active!=='local'){
       request=new AbortController();
       const timeout=setTimeout(()=>request.abort(),60000);
@@ -366,15 +408,23 @@ export function editExpense(g,original,save) {
       try{
         const data=await imageForAI(file,imgOpts);if(closed)return;
         const detailed=await requestReceiptDetailed(active,models[active],data,request.signal);
+        if(closed)return;
+        progress.textContent='AI 文字辨識完成，正在以本機 OCR 校正方框…';
+        const aligned=await calibrateCloudBoxes(data,detailed,request.signal);
         if(!closed){
-          lastBoxes=detailed.itemBoxes;lastTotalBox=detailed.totalBox;lastImageSrc=data;
+          clearReceiptBoxes();
+          lastBoxes=aligned?.itemBoxes??detailed.itemBoxes;
+          lastTotalBox=aligned?aligned.totalBox:detailed.totalBox;
+          preview.src=data;lastImageSrc=data;
           raw.value=detailed.text;
           if(isDraftEmpty())applyOcrText({auto:true});
           else progress.textContent='辨識完成。目前表單已有資料，請核對下方文字後再按「將文字帶入品項」覆蓋。';
+          const count=aligned?.alignedCount??0;
+          progress.textContent+=' 方框已校正 '+count+'/'+lastBoxes.length+' 項；其餘位置為 AI 預估，請核對原圖。';
         }
       }catch(err){
         if(!closed)progress.textContent=err.name==='AbortError'?'請求逾時。可重新辨識或改用本機 OCR。':err instanceof TypeError?'無法連線到服務。請檢查網路或改用本機 OCR。':err.message;
-      }finally{clearTimeout(timeout);request=null;loadButton(ocrButton,false);photo.disabled=false;settingsButton.disabled=false;}
+      }finally{clearTimeout(timeout);request=null;loadButton(ocrButton,false);photo.disabled=false;settingsButton.disabled=false;rotateBtn.disabled=false;enhanceCheck.disabled=false;}
       return;
     }
     progress.textContent='下載或載入辨識模型中…';
@@ -390,12 +440,13 @@ export function editExpense(g,original,save) {
       const ocrInput=(imgOpts.rotate||imgOpts.enhance)?await imageForAI(file,imgOpts):file;
       const [res,dims]=await Promise.all([worker.recognize(ocrInput),imageDimensions(ocrInput)]);if(closed)return;
       const ext=extractTesseractBoxes(res.data?.lines??[],dims.width,dims.height);
-      lastBoxes=ext.itemBoxes;lastTotalBox=ext.totalBox;lastImageSrc=typeof ocrInput==='string'?ocrInput:url;
+      clearReceiptBoxes();
+      lastBoxes=ext.itemBoxes;lastTotalBox=ext.totalBox;lastImageSrc=typeof ocrInput==='string'?ocrInput:url;preview.src=lastImageSrc;
       raw.value=res.data.text;
       if(isDraftEmpty())applyOcrText({auto:true});
       else progress.textContent='辨識完成。目前表單已有資料，請核對下方文字後再按「將文字帶入品項」覆蓋。';
     }catch{if(!closed){progress.textContent='辨識未完成。你可以貼上文字，或直接新增品項。';}}
-    finally{if(worker){await worker.terminate();worker=null;}loadButton(ocrButton,false);photo.disabled=false;settingsButton.disabled=false;}
+    finally{if(worker){await worker.terminate();worker=null;}loadButton(ocrButton,false);photo.disabled=false;settingsButton.disabled=false;rotateBtn.disabled=false;enhanceCheck.disabled=false;}
   };
   const applyBtn=$('#apply-ocr');
   const resetApplyConfirm=()=>{delete applyBtn.dataset.confirmOverwrite;applyBtn.textContent='將文字帶入品項';};
@@ -434,10 +485,8 @@ export function editExpense(g,original,save) {
       $('#ecurrency').value=currency;
       $('#efx').value=fxRate;
     }
-    lines=parsed.items.map((item,i)=>{
-      const matched=lastBoxes[i]?.box?lastBoxes[i]:lastBoxes.find(b=>b.name===item.name&&b.amount===item.amount);
-      return {...blank(),...item,box:matched?.box??null,confirmed:false};
-    });
+    const boxes=matchReceiptBoxes(parsed.items,lastBoxes);
+    lines=parsed.items.map((item,i)=>({...blank(),...item,box:boxes[i],confirmed:false}));
     const itemsSum=Number(parsed.items.reduce((a,i)=>a+i.amount,0).toFixed(2));
     if(parsed.total!==null)$('#etotal').value=parsed.total;
     else if(itemsSum>0)$('#etotal').value=itemsSum;

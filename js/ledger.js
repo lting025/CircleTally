@@ -315,7 +315,7 @@ export function extractTesseractBoxes(ocrLines, imgW, imgH) {
     return { itemBoxes: [], totalBox: null };
   }
   const itemBoxes = [];
-  let totalBox = null;
+  let totalBox = null, totalAmount = null;
   for (const line of ocrLines) {
     const bb = line?.bbox;
     if (!bb || !Number.isFinite(bb.x0) || !Number.isFinite(bb.y0) || !Number.isFinite(bb.x1) || !Number.isFinite(bb.y1)) continue;
@@ -326,13 +326,55 @@ export function extractTesseractBoxes(ocrLines, imgW, imgH) {
       h: ((bb.y1 - bb.y0) / imgH) * 1000
     });
     if (!box) continue;
-    const parsed = parseReceipt(String(line.text ?? ''));
+    // Some receipts place the currency code between TOTAL and the amount.
+    const text=String(line.text ?? '').normalize('NFKC').replace(
+      /^(\s*(?:GRAND TOTAL|TOTAL|合\s*計|總\s*(?:計|額)|税込合計|お会計|합계|총액))\s+(?:TWD|JPY|KRW|USD|EUR|HKD|THB|GBP|SGD|AUD)\s+(?=\d)/i,'$1 '
+    );
+    const parsed = parseReceipt(text);
     if (parsed.items.length) {
       itemBoxes.push({ ...parsed.items[0], box });
     }
     if (parsed.total !== null) {
       totalBox = box;
+      totalAmount = parsed.total;
     }
   }
-  return { itemBoxes, totalBox };
+  return { itemBoxes, totalBox, totalAmount };
+}
+
+// Match semantic receipt items to actual OCR rows, never solely by array position.
+export function matchReceiptBoxes(items, positions) {
+  const remaining=[...positions];
+  return items.map(item=>{
+    const index=remaining.findIndex(p=>p.name===item.name&&p.amount===item.amount&&p.qty===item.qty);
+    return index<0?null:remaining.splice(index,1)[0].box;
+  });
+}
+
+function receiptNameMatches(a,b) {
+  const clean=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const aliases=String(a??'').split(/[()（）]/).map(clean).filter(Boolean);
+  const name=clean(b);
+  return Boolean(name)&&aliases.includes(name);
+}
+
+// OCR coordinates are measured in image pixels, independently of the visual model.
+// A unique amount on both sides is sufficient; repeated amounts require a unique name match.
+export function alignReceiptBoxes(items, total, suggestedTotalBox, ocr) {
+  const rows=ocr.itemBoxes;
+  const itemBoxes=items.map(item=>{
+    const byAmount=rows.filter(row=>row.amount===item.amount);
+    const sameAmount=items.filter(other=>other.amount===item.amount);
+    const matchedName=byAmount.filter(row=>receiptNameMatches(item.name,row.name));
+    const uniqueName=matchedName.length===1&&sameAmount.filter(other=>receiptNameMatches(other.name,matchedName[0].name)).length===1;
+    const match=uniqueName?matchedName[0]:byAmount.length===1&&sameAmount.length===1?byAmount[0]:null;
+    return {...item,box:match?.box??item.box??null,aligned:Boolean(match)};
+  });
+  const alignedTotal=total!==null&&ocr.totalAmount===total&&Boolean(ocr.totalBox);
+  return {
+    itemBoxes,
+    totalBox:alignedTotal?ocr.totalBox:suggestedTotalBox,
+    alignedCount:itemBoxes.filter(item=>item.aligned).length,
+    alignedTotal
+  };
 }

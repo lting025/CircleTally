@@ -17,7 +17,7 @@ export function openReceiptViewer({imageSrc,items=[],totalBox=null,currencySymbo
     confirmed:Boolean(it.confirmed)
   }));
   let selectedIdx=entries.length?0:-1;
-  let zoom=125;
+  let zoom=100;
   let drawingIdx=null;
   let draftRect=null;
   const step=decimals>0?'0.01':'1';
@@ -109,7 +109,7 @@ export function openReceiptViewer({imageSrc,items=[],totalBox=null,currencySymbo
     if(drawingIdx!==null&&stage){
       let startPt=null;
       const relPoint=ev=>{
-        const r=stage.getBoundingClientRect();
+        const r=stage.querySelector('.rv-img').getBoundingClientRect();
         const x=Math.max(0,Math.min(1000,((ev.clientX-r.left)/Math.max(1,r.width))*1000));
         const y=Math.max(0,Math.min(1000,((ev.clientY-r.top)/Math.max(1,r.height))*1000));
         return {x,y};
@@ -142,7 +142,10 @@ export function openReceiptViewer({imageSrc,items=[],totalBox=null,currencySymbo
         if(!startPt)return;
         const box=normalizeBox(draftRect);
         startPt=null;draftRect=null;
-        if(box&&entries[drawingIdx])entries[drawingIdx].box=box;
+        if(box&&entries[drawingIdx]){
+          entries[drawingIdx].box=box;
+          entries[drawingIdx].confirmed=false;
+        }
         drawingIdx=null;
         renderViewer();
       };
